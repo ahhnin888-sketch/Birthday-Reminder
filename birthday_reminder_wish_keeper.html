@@ -1,0 +1,1219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Birthday Reminder &amp; Wish Keeper</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Plus Jakarta Sans & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Font Awesome for crisp icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Canvas Confetti for celebratory animations -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', '"Inter"', 'sans-serif'],
+                    },
+                    colors: {
+                        cream: {
+                            50: '#F8FBFF',
+                            100: '#F0F7FF',
+                            200: '#E0F0FE',
+                        },
+                        rosepastel: {
+                            50: '#EFF6FF',
+                            100: '#DBEAFE',
+                            200: '#BFDBFE',
+                            400: '#38BDF8',
+                            500: '#0284C7',
+                            600: '#0369A1',
+                        },
+                        goldsoft: {
+                            100: '#FEF6D8',
+                            300: '#FCD34D',
+                            500: '#EAB308',
+                            600: '#CA8A04',
+                        }
+                    },
+                    animation: {
+                        'bounce-slow': 'bounce 2.5s infinite',
+                        'pulse-ring': 'pulseRing 1.8s cubic-bezier(0.24, 0, 0.38, 1) infinite',
+                    },
+                    keyframes: {
+                        pulseRing: {
+                            '0%': { transform: 'scale(0.95)', boxShadow: '0 0 0 0 rgba(2, 132, 199, 0.45)' },
+                            '70%': { transform: 'scale(1)', boxShadow: '0 0 0 12px rgba(2, 132, 199, 0)' },
+                            '100%': { transform: 'scale(0.95)', boxShadow: '0 0 0 0 rgba(2, 132, 199, 0)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background: linear-gradient(135deg, #E0F2FE 0%, #EFF6FF 50%, #DBEAFE 100%);
+            background-attachment: fixed;
+            color: #0F172A;
+        }
+
+        /* Custom subtle scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #EFF6FF;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #93C5FD;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #0284C7;
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.92);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(186, 230, 253, 0.85);
+        }
+
+        .today-gradient {
+            background: linear-gradient(135deg, #FFFFFF 0%, #E0F2FE 55%, #FEF9C3 100%);
+            border: 2px solid #0284C7;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-rosepastel-200 selection:text-rosepastel-600">
+
+    <!-- Toast Notification Container (Replaces alert) -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-xs sm:max-w-sm pointer-events-none"></div>
+
+    <!-- Top Header & Alarm Control Banner -->
+    <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-rosepastel-200 shadow-sm">
+        <div class="max-w-6xl mx-auto px-4 py-3.5 sm:py-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <!-- Brand Title -->
+            <div class="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-start">
+                <div class="flex items-center gap-3">
+                    <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-rosepastel-400 to-rosepastel-600 text-white flex items-center justify-center shadow-md shadow-rosepastel-200 text-xl shrink-0">
+                        <i class="fa-solid fa-cake-candles"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-lg sm:text-xl font-extrabold text-gray-900 tracking-tight leading-tight">Birthday Reminder</h1>
+                        <p class="text-xs text-rosepastel-600 font-medium">Never miss a special day for the people you love</p>
+                    </div>
+                </div>
+                <!-- Live Clock Pill (Mobile) -->
+                <div id="live-clock-mobile" class="sm:hidden text-xs font-semibold bg-cream-100 text-gray-700 px-3 py-1.5 rounded-full border border-rosepastel-200">
+                    --:--
+                </div>
+            </div>
+
+            <!-- Action Controls: Notification/Audio Unlock & Add New -->
+            <div class="flex flex-wrap items-center justify-center sm:justify-end gap-2 w-full sm:w-auto">
+                <!-- Live Clock Pill (Desktop) -->
+                <div id="live-clock-desktop" class="hidden md:flex items-center gap-1.5 text-xs font-semibold bg-cream-100 text-gray-700 px-3 py-2 rounded-xl border border-rosepastel-200">
+                    <i class="fa-regular fa-clock text-rosepastel-500"></i>
+                    <span>--:--:--</span>
+                </div>
+
+                <!-- Enable Notification & Sound Button -->
+                <button id="btn-enable-noti" onclick="enableNotificationsAndSound()" class="flex-1 sm:flex-initial flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all shadow-sm bg-goldsoft-100 hover:bg-goldsoft-300/60 text-amber-900 border border-amber-300">
+                    <i id="noti-icon" class="fa-solid fa-bell-slash text-amber-600"></i>
+                    <span id="noti-btn-text">Enable Noti &amp; Alarm Sound</span>
+                </button>
+
+                <!-- Add Birthday Button -->
+                <button onclick="openFormModal()" class="flex-1 sm:flex-initial flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-white bg-gradient-to-r from-rosepastel-500 to-rosepastel-600 hover:from-rosepastel-600 hover:to-rosepastel-600 shadow-md shadow-rosepastel-200 active:scale-95 transition-all">
+                    <i class="fa-solid fa-plus"></i>
+                    <span>Add Birthday</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Helpful Info Tip & Backup Bar -->
+    <div class="max-w-6xl mx-auto px-4 pt-4 w-full">
+        <div class="bg-white/85 border border-amber-200 rounded-2xl px-4 py-2.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-gray-600 shadow-sm">
+            <div class="flex items-center gap-2">
+                <i class="fa-solid fa-circle-info text-amber-500 text-sm shrink-0"></i>
+                <span>Keep this tab open for live Web Audio melody alarms &amp; desktop alerts, or export <b>.ics</b> files to sync with your phone's native calendar.</span>
+            </div>
+            <div class="flex items-center gap-2.5 shrink-0 self-end sm:self-auto">
+                <button onclick="exportDataJSON()" class="text-indigo-600 hover:text-indigo-800 hover:underline font-semibold flex items-center gap-1" title="Export JSON Backup">
+                    <i class="fa-solid fa-download"></i> Export / Backup
+                </button>
+                <span class="text-gray-300">|</span>
+                <label class="text-indigo-600 hover:text-indigo-800 hover:underline font-semibold flex items-center gap-1 cursor-pointer" title="Import JSON Backup">
+                    <i class="fa-solid fa-upload"></i> Import
+                    <input type="file" id="import-file" accept=".json" class="hidden" onchange="importDataJSON(event)">
+                </label>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Content Container -->
+    <main class="max-w-6xl mx-auto px-4 py-5 flex-1 w-full space-y-6">
+
+        <!-- TODAY'S BIRTHDAYS SPOTLIGHT SECTION (Highlighted when active) -->
+        <section id="today-section" class="hidden space-y-3">
+            <div class="flex items-center justify-between">
+                <h2 class="text-lg sm:text-xl font-extrabold text-rosepastel-600 flex items-center gap-2">
+                    <span class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-rosepastel-100 text-rosepastel-600 animate-bounce-slow">🎉</span>
+                    <span>Today's Birthdays</span>
+                </h2>
+                <span id="today-count-badge" class="bg-rosepastel-500 text-white text-xs font-bold px-3 py-1 rounded-full shadow-sm">0 Today</span>
+            </div>
+            <div id="today-list" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- Today's birthday cards injected here -->
+            </div>
+        </section>
+
+        <!-- SEARCH, FILTER & STATS BAR -->
+        <section class="glass-card rounded-2xl p-4 shadow-sm space-y-3">
+            <div class="flex flex-col md:flex-row gap-3 justify-between items-stretch md:items-center">
+                <!-- Search Input -->
+                <div class="relative flex-1">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
+                    <input type="text" id="search-input" oninput="renderBirthdays()" placeholder="Search by name or birthday wish..." class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-cream-50 border border-rosepastel-200 focus:outline-none focus:border-rosepastel-400 focus:ring-2 focus:ring-rosepastel-100 text-sm transition-all">
+                </div>
+
+                <!-- Category Filter Pills -->
+                <div class="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0" id="category-filters">
+                    <button onclick="setFilter('all')" data-filter="all" class="filter-btn active px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap bg-rosepastel-500 text-white shadow-sm transition-all">All</button>
+                    <button onclick="setFilter('Family')" data-filter="Family" class="filter-btn px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap bg-cream-100 text-gray-700 hover:bg-rosepastel-100 transition-all">👨‍👩‍👧‍👦 Family</button>
+                    <button onclick="setFilter('Partner')" data-filter="Partner" class="filter-btn px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap bg-cream-100 text-gray-700 hover:bg-rosepastel-100 transition-all">❤️ Partner</button>
+                    <button onclick="setFilter('Friend')" data-filter="Friend" class="filter-btn px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap bg-cream-100 text-gray-700 hover:bg-rosepastel-100 transition-all">🤝 Friends</button>
+                    <button onclick="setFilter('Colleague')" data-filter="Colleague" class="filter-btn px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap bg-cream-100 text-gray-700 hover:bg-rosepastel-100 transition-all">💼 Work</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- UPCOMING BIRTHDAYS SECTION -->
+        <section class="space-y-3">
+            <div class="flex items-center justify-between">
+                <h2 class="text-base sm:text-lg font-bold text-gray-800 flex items-center gap-2">
+                    <i class="fa-solid fa-calendar-day text-rosepastel-500"></i>
+                    <span>Upcoming Birthdays</span>
+                </h2>
+                <span id="total-count-label" class="text-xs font-semibold text-gray-500">Total: 0</span>
+            </div>
+
+            <!-- Cards Grid -->
+            <div id="upcoming-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <!-- Upcoming birthday cards injected here -->
+            </div>
+
+            <!-- Empty State -->
+            <div id="empty-state" class="hidden glass-card rounded-3xl p-8 text-center space-y-3">
+                <div class="w-16 h-16 mx-auto rounded-full bg-rosepastel-50 text-rosepastel-400 flex items-center justify-center text-3xl">
+                    <i class="fa-solid fa-gift"></i>
+                </div>
+                <h3 class="text-base font-bold text-gray-800">No birthdays saved yet</h3>
+                <p class="text-xs sm:text-sm text-gray-500 max-w-md mx-auto">Add the birthdays and heartfelt wishes of the special people in your life so you never miss a celebration.</p>
+                <button onclick="openFormModal()" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-rosepastel-500 hover:bg-rosepastel-600 shadow-md transition-all">
+                    <i class="fa-solid fa-plus"></i>
+                    <span>Add First Birthday</span>
+                </button>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="mt-auto py-5 text-center text-xs text-gray-500 border-t border-rosepastel-100 bg-white/60">
+        <p>Birthday Reminder &amp; Wish Keeper &bull; Crafted with warmth &amp; care ❤️</p>
+    </footer>
+
+    <!-- ===================================================================== -->
+    <!-- ADD / EDIT BIRTHDAY MODAL                                             -->
+    <!-- ===================================================================== -->
+    <div id="form-modal" class="fixed inset-0 z-40 hidden bg-black/40 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl border border-rosepastel-200 my-auto transform transition-all">
+            <div class="flex items-center justify-between pb-3 border-b border-rosepastel-100">
+                <h3 id="modal-title" class="text-lg font-bold text-gray-900 flex items-center gap-2">
+                    <i class="fa-solid fa-cake-candles text-rosepastel-500"></i>
+                    <span>Add Birthday</span>
+                </h3>
+                <button onclick="closeFormModal()" class="w-8 h-8 rounded-full bg-gray-100 hover:bg-rosepastel-100 text-gray-500 hover:text-rosepastel-600 flex items-center justify-center transition-colors">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form id="birthday-form" onsubmit="handleSaveBirthday(event)" class="mt-4 space-y-4">
+                <input type="hidden" id="entry-id">
+
+                <!-- Name -->
+                <div>
+                    <label class="block text-xs sm:text-sm font-bold text-gray-700 mb-1">Full Name / Nickname <span class="text-rosepastel-500">*</span></label>
+                    <input type="text" id="entry-name" required placeholder="e.g., Mom, Sarah, Alex" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-rosepastel-200 focus:outline-none focus:border-rosepastel-500 focus:ring-2 focus:ring-rosepastel-100 text-sm">
+                </div>
+
+                <!-- Relationship & Date Grid -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs sm:text-sm font-bold text-gray-700 mb-1">Relationship</label>
+                        <select id="entry-relation" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-rosepastel-200 focus:outline-none focus:border-rosepastel-500 text-sm">
+                            <option value="Family">👨‍👩‍👧‍👦 Family</option>
+                            <option value="Partner">❤️ Partner</option>
+                            <option value="Friend">🤝 Friend</option>
+                            <option value="Colleague">💼 Colleague</option>
+                            <option value="Other">🌟 Other</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs sm:text-sm font-bold text-gray-700 mb-1">Birth Date <span class="text-rosepastel-500">*</span></label>
+                        <input type="date" id="entry-date" required class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-rosepastel-200 focus:outline-none focus:border-rosepastel-500 text-sm">
+                    </div>
+                </div>
+
+                <!-- Optional Birth Year Checkbox -->
+                <div class="flex items-center justify-between bg-cream-100/80 px-3.5 py-2 rounded-xl border border-rosepastel-100">
+                    <label for="entry-unknown-year" class="flex items-center gap-2 text-xs text-gray-700 font-medium cursor-pointer select-none">
+                        <input type="checkbox" id="entry-unknown-year" class="rounded text-rosepastel-500 focus:ring-rosepastel-400">
+                        <span>Birth year unknown (hide age calculation)</span>
+                    </label>
+                    <span class="text-[11px] text-gray-400">Pick any year above</span>
+                </div>
+
+                <!-- Alarm Time -->
+                <div>
+                    <label class="block text-xs sm:text-sm font-bold text-gray-700 mb-1">Reminder Alarm Time</label>
+                    <div class="flex items-center gap-3">
+                        <input type="time" id="entry-time" value="09:00" required class="w-36 px-3.5 py-2.5 rounded-xl bg-cream-50 border border-rosepastel-200 focus:outline-none focus:border-rosepastel-500 text-sm">
+                        <span class="text-xs text-gray-500">Triggers celebration melody &amp; alert on their birthday.</span>
+                    </div>
+                </div>
+
+                <!-- Birthday Wish Message -->
+                <div>
+                    <div class="flex items-center justify-between mb-1">
+                        <label class="block text-xs sm:text-sm font-bold text-gray-700">Birthday Wish</label>
+                        <span class="text-[11px] text-rosepastel-600 font-semibold">Quick Templates:</span>
+                    </div>
+                    <textarea id="entry-wish" rows="3" placeholder="Write a warm, personal birthday message..." class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-rosepastel-200 focus:outline-none focus:border-rosepastel-500 focus:ring-2 focus:ring-rosepastel-100 text-sm"></textarea>
+
+                    <!-- Quick Wish Templates -->
+                    <div class="flex flex-wrap gap-1.5 mt-2">
+                        <button type="button" onclick="insertWishTemplate('Wishing you the happiest of birthdays filled with love, laughter, and all your favorite things! 🎂✨')" class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-rosepastel-50 hover:bg-rosepastel-100 text-rosepastel-600 border border-rosepastel-200 transition-colors">
+                            ✨ Warm &amp; Sweet
+                        </button>
+                        <button type="button" onclick="insertWishTemplate('Happy Birthday, my love! Every day with you is a gift. Here is to celebrating you today and always. ❤️🥂')" class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-pink-50 hover:bg-pink-100 text-pink-700 border border-pink-200 transition-colors">
+                            ❤️ Romantic / Partner
+                        </button>
+                        <button type="button" onclick="insertWishTemplate('Happy Birthday! May this year bring you wild adventures, endless laughs, and non-stop good vibes! 🎉🥳')" class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition-colors">
+                            🥳 Fun Friend
+                        </button>
+                        <button type="button" onclick="insertWishTemplate('Happy Birthday! Wishing you abundant health, happiness, and peace in the year ahead. So grateful for you always! 🙏💐')" class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 transition-colors">
+                            💐 Heartfelt Family
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Form Buttons -->
+                <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-rosepastel-100">
+                    <button type="button" onclick="closeFormModal()" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-gray-600 bg-gray-100 hover:bg-gray-200 transition-colors">
+                        Cancel
+                    </button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-white bg-gradient-to-r from-rosepastel-500 to-rosepastel-600 hover:from-rosepastel-600 hover:to-rosepastel-600 shadow-md shadow-rosepastel-200 transition-all">
+                        <i class="fa-solid fa-check mr-1"></i> Save Birthday
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- CELEBRATORY ALARM RINGING MODAL                                       -->
+    <!-- ===================================================================== -->
+    <div id="alarm-modal" class="fixed inset-0 z-50 hidden bg-black/60 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 text-center shadow-2xl border-2 border-rosepastel-400 relative overflow-hidden">
+            <!-- Decorative top glow -->
+            <div class="absolute top-0 inset-x-0 h-2 bg-gradient-to-r from-rosepastel-400 via-amber-400 to-indigo-400"></div>
+
+            <div class="w-20 h-20 mx-auto my-2 rounded-full bg-rosepastel-100 text-rosepastel-600 flex items-center justify-center text-4xl animate-pulse-ring">
+                🎂
+            </div>
+
+            <span id="alarm-badge" class="inline-block px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 mb-2">
+                Birthday Alarm
+            </span>
+
+            <h2 id="alarm-person-name" class="text-2xl font-extrabold text-gray-900 mb-1">Sarah</h2>
+            <p id="alarm-person-meta" class="text-xs font-semibold text-rosepastel-600 mb-4">Celebrating Today!</p>
+
+            <!-- Wish Box -->
+            <div class="bg-cream-100 border border-rosepastel-200 rounded-2xl p-4 mb-5 text-left relative">
+                <p class="text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-1">Saved Birthday Wish</p>
+                <p id="alarm-wish-text" class="text-sm text-gray-800 whitespace-pre-line font-medium leading-relaxed">
+                    Wishing you a wonderful birthday!
+                </p>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex flex-col sm:flex-row gap-2.5">
+                <button onclick="copyAlarmWish()" class="flex-1 py-3 px-4 rounded-xl text-sm font-bold bg-rosepastel-100 hover:bg-rosepastel-200 text-rosepastel-700 flex items-center justify-center gap-2 transition-colors">
+                    <i class="fa-regular fa-copy"></i>
+                    <span>Copy Wish</span>
+                </button>
+                <button onclick="stopAlarm()" class="flex-1 py-3 px-4 rounded-xl text-sm font-bold bg-gradient-to-r from-rosepastel-500 to-rosepastel-600 hover:from-rosepastel-600 hover:to-rosepastel-600 text-white shadow-lg shadow-rosepastel-200 flex items-center justify-center gap-2 transition-all">
+                    <i class="fa-solid fa-bell-slash"></i>
+                    <span>Stop Alarm / Close</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- DELETE CONFIRMATION MODAL (No browser confirm())                      -->
+    <!-- ===================================================================== -->
+    <div id="delete-modal" class="fixed inset-0 z-50 hidden bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-6 text-center shadow-xl border border-rosepastel-200">
+            <div class="w-14 h-14 mx-auto mb-3 rounded-full bg-red-100 text-red-500 flex items-center justify-center text-2xl">
+                <i class="fa-solid fa-trash-can"></i>
+            </div>
+            <h3 class="text-lg font-bold text-gray-800 mb-1">Delete this reminder?</h3>
+            <p id="delete-confirm-text" class="text-xs sm:text-sm text-gray-600 mb-5">This birthday entry will be permanently removed.</p>
+            <div class="flex gap-2.5">
+                <button onclick="closeDeleteModal()" class="flex-1 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-gray-100 hover:bg-gray-200 text-gray-700 transition-colors">
+                    Cancel
+                </button>
+                <button id="confirm-delete-btn" class="flex-1 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-red-500 hover:bg-red-600 text-white shadow-md transition-colors">
+                    Delete
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- APPLICATION LOGIC (State, Web Audio Alarm, Notifications, Persistence)  -->
+    <!-- ===================================================================== -->
+    <script>
+        // --- State Variables ---
+        const STORAGE_KEY = 'birthday_reminder_en_v1';
+        const TRIGGERED_KEY = 'birthday_triggered_alerts_en_v1';
+        let birthdays = [];
+        let triggeredAlarms = {}; // Persisted map: { "id-YYYY": "HH:MM" } so alerts don't repeat infinitely
+        let currentFilter = 'all';
+        let deleteTargetId = null;
+
+        // Web Audio API variables for synthesized Happy Birthday melody
+        let audioCtx = null;
+        let isAlarmPlaying = false;
+        let alarmLoopTimeout = null;
+        let activeAlarmWish = '';
+
+        const MONTH_NAMES = [
+            "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+            "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
+        ];
+
+        // --- Initialization ---
+        window.addEventListener('DOMContentLoaded', () => {
+            loadTriggeredAlarms();
+            loadBirthdays();
+            updateNotiButtonUI();
+            renderBirthdays();
+            startClockAndAlarmChecker();
+        });
+
+        // --- Load & Seed Data ---
+        function loadTriggeredAlarms() {
+            try {
+                const raw = localStorage.getItem(TRIGGERED_KEY);
+                if (raw) triggeredAlarms = JSON.parse(raw);
+            } catch (e) {
+                triggeredAlarms = {};
+            }
+        }
+
+        function saveTriggeredAlarms() {
+            try {
+                localStorage.setItem(TRIGGERED_KEY, JSON.stringify(triggeredAlarms));
+            } catch (e) {
+                console.warn('Unable to save triggered alarm log.');
+            }
+        }
+
+        function loadBirthdays() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    birthdays = JSON.parse(raw);
+                } else {
+                    // Populate 3 rich demo entries only if localStorage is completely empty
+                    const today = new Date();
+
+                    // Demo 1: Today's birthday so user can experience the spotlight immediately
+                    const yyyyToday = today.getFullYear() - 26;
+                    const mmToday = String(today.getMonth() + 1).padStart(2, '0');
+                    const ddToday = String(today.getDate()).padStart(2, '0');
+
+                    // Demo 2: Tomorrow's birthday
+                    const tomorrow = new Date(today);
+                    tomorrow.setDate(today.getDate() + 1);
+                    const yyyyTom = tomorrow.getFullYear() - 54;
+                    const mmTom = String(tomorrow.getMonth() + 1).padStart(2, '0');
+                    const ddTom = String(tomorrow.getDate()).padStart(2, '0');
+
+                    // Demo 3: Next week
+                    const nextWeek = new Date(today);
+                    nextWeek.setDate(today.getDate() + 6);
+                    const yyyyNext = nextWeek.getFullYear() - 29;
+                    const mmNext = String(nextWeek.getMonth() + 1).padStart(2, '0');
+                    const ddNext = String(nextWeek.getDate()).padStart(2, '0');
+
+                    birthdays = [
+                        {
+                            id: 'demo-1',
+                            name: 'Maya Lin (Demo)',
+                            relation: 'Friend',
+                            date: `${yyyyToday}-${mmToday}-${ddToday}`,
+                            unknownYear: false,
+                            time: '09:00',
+                            wish: 'Happy Birthday Maya! May this year bring you wild adventures, endless laughs, and non-stop good vibes! 🎉🥳'
+                        },
+                        {
+                            id: 'demo-2',
+                            name: 'Mom (Demo)',
+                            relation: 'Family',
+                            date: `${yyyyTom}-${mmTom}-${ddTom}`,
+                            unknownYear: false,
+                            time: '08:00',
+                            wish: 'Happy Birthday Mom! Wishing you abundant health, happiness, and peace in the year ahead. So grateful for you always! 🙏💐'
+                        },
+                        {
+                            id: 'demo-3',
+                            name: 'Daniel Carter (Demo)',
+                            relation: 'Partner',
+                            date: `${yyyyNext}-${mmNext}-${ddNext}`,
+                            unknownYear: false,
+                            time: '09:30',
+                            wish: 'Happy Birthday, my love! Every day with you is a gift. Here is to celebrating you today and always. ❤️🥂'
+                        }
+                    ];
+                    saveBirthdays();
+                }
+            } catch (e) {
+                console.error('Error loading birthdays:', e);
+                birthdays = [];
+            }
+        }
+
+        function saveBirthdays() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(birthdays));
+            } catch (e) {
+                showToast('Could not save to local storage.', 'error');
+            }
+        }
+
+        // --- Date & Countdown Calculations ---
+        function getBirthdayStats(dateStr, unknownYear = false) {
+            const [yearStr, monthStr, dayStr] = dateStr.split('-');
+            const birthYear = parseInt(yearStr, 10);
+            const birthMonth = parseInt(monthStr, 10) - 1; // 0-indexed
+            const birthDay = parseInt(dayStr, 10);
+
+            const now = new Date();
+            const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+            let nextBday = new Date(now.getFullYear(), birthMonth, birthDay);
+            // Handle Feb 29 on non-leap years gracefully
+            if (birthMonth === 1 && birthDay === 29 && nextBday.getMonth() !== 1) {
+                nextBday = new Date(now.getFullYear(), 1, 28);
+            }
+
+            if (nextBday < todayStart) {
+                nextBday.setFullYear(now.getFullYear() + 1);
+                if (birthMonth === 1 && birthDay === 29 && nextBday.getMonth() !== 1) {
+                    nextBday = new Date(now.getFullYear() + 1, 1, 28);
+                }
+            }
+
+            const diffTime = nextBday - todayStart;
+            const daysRemaining = Math.round(diffTime / (1000 * 60 * 60 * 24));
+            const turningAge = nextBday.getFullYear() - birthYear;
+
+            const formattedDate = unknownYear
+                ? `${MONTH_NAMES[birthMonth]} ${birthDay}`
+                : `${MONTH_NAMES[birthMonth]} ${birthDay}, ${birthYear}`;
+
+            return {
+                daysRemaining,
+                turningAge: unknownYear ? null : turningAge,
+                formattedDate,
+                isToday: daysRemaining === 0,
+                isTomorrow: daysRemaining === 1,
+                nextBdayDate: nextBday
+            };
+        }
+
+        // --- Render UI ---
+        function setFilter(category) {
+            currentFilter = category;
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                if (btn.dataset.filter === category) {
+                    btn.className = 'filter-btn active px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap bg-rosepastel-500 text-white shadow-sm transition-all';
+                } else {
+                    btn.className = 'filter-btn px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap bg-cream-100 text-gray-700 hover:bg-rosepastel-100 transition-all';
+                }
+            });
+            renderBirthdays();
+        }
+
+        function getRelationBadgeHTML(relation) {
+            const styles = {
+                'Family': { bg: 'bg-amber-100 text-amber-800', icon: '👨‍👩‍👧‍👦' },
+                'Partner': { bg: 'bg-rosepastel-100 text-rosepastel-700', icon: '❤️' },
+                'Friend': { bg: 'bg-sky-100 text-sky-800', icon: '🤝' },
+                'Colleague': { bg: 'bg-indigo-100 text-indigo-800', icon: '💼' },
+                'Other': { bg: 'bg-gray-100 text-gray-700', icon: '🌟' }
+            };
+            const st = styles[relation] || styles['Other'];
+            return `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${st.bg}">${st.icon} ${escapeHTML(relation)}</span>`;
+        }
+
+        function formatTime12Hour(time24) {
+            if (!time24) return '09:00 AM';
+            const [hStr, mStr] = time24.split(':');
+            let h = parseInt(hStr, 10);
+            const ampm = h >= 12 ? 'PM' : 'AM';
+            h = h % 12 || 12;
+            return `${String(h).padStart(2, '0')}:${mStr} ${ampm}`;
+        }
+
+        function renderBirthdays() {
+            const searchQuery = document.getElementById('search-input').value.trim().toLowerCase();
+
+            // Enrich with stats and sort chronologically by nearest upcoming birthday
+            const enriched = birthdays
+                .map(b => ({ ...b, stats: getBirthdayStats(b.date, b.unknownYear) }))
+                .filter(b => {
+                    const matchesCategory = currentFilter === 'all' || b.relation === currentFilter;
+                    const matchesSearch = b.name.toLowerCase().includes(searchQuery) ||
+                                          (b.wish && b.wish.toLowerCase().includes(searchQuery));
+                    return matchesCategory && matchesSearch;
+                })
+                .sort((a, b) => a.stats.daysRemaining - b.stats.daysRemaining);
+
+            const todayItems = enriched.filter(b => b.stats.isToday);
+            const upcomingItems = enriched.filter(b => !b.stats.isToday);
+
+            // Render Today's Section
+            const todaySection = document.getElementById('today-section');
+            const todayList = document.getElementById('today-list');
+            const todayBadge = document.getElementById('today-count-badge');
+
+            if (todayItems.length > 0) {
+                todaySection.classList.remove('hidden');
+                todayBadge.textContent = `${todayItems.length} Today`;
+                todayList.innerHTML = todayItems.map(item => createCardHTML(item, true)).join('');
+            } else {
+                todaySection.classList.add('hidden');
+                todayList.innerHTML = '';
+            }
+
+            // Render Upcoming Section
+            const upcomingList = document.getElementById('upcoming-list');
+            const emptyState = document.getElementById('empty-state');
+            const totalCountLabel = document.getElementById('total-count-label');
+
+            totalCountLabel.textContent = `Total: ${enriched.length}`;
+
+            if (upcomingItems.length > 0) {
+                upcomingList.innerHTML = upcomingItems.map(item => createCardHTML(item, false)).join('');
+                emptyState.classList.add('hidden');
+            } else if (todayItems.length === 0) {
+                upcomingList.innerHTML = '';
+                emptyState.classList.remove('hidden');
+            } else {
+                upcomingList.innerHTML = '';
+                emptyState.classList.add('hidden');
+            }
+        }
+
+        function createCardHTML(item, isToday) {
+            const { id, name, relation, time, wish, stats } = item;
+            const safeWish = wish ? escapeHTML(wish) : 'Wishing you a wonderful birthday! 🎂';
+            const cardClasses = isToday
+                ? 'today-gradient rounded-3xl p-5 shadow-md flex flex-col justify-between transition-all hover:shadow-lg'
+                : 'glass-card rounded-3xl p-5 shadow-sm flex flex-col justify-between transition-all hover:shadow-md hover:border-rosepastel-300';
+
+            let countdownBadge = '';
+            if (isToday) {
+                countdownBadge = `<span class="px-3 py-1 rounded-full text-xs font-extrabold bg-rosepastel-500 text-white shadow-sm animate-pulse">🎂 Today!</span>`;
+            } else if (stats.isTomorrow) {
+                countdownBadge = `<span class="px-3 py-1 rounded-full text-xs font-bold bg-amber-200 text-amber-900">Tomorrow!</span>`;
+            } else {
+                countdownBadge = `<span class="px-3 py-1 rounded-full text-xs font-bold bg-cream-200 text-amber-900">In ${stats.daysRemaining} days</span>`;
+            }
+
+            const turningAgeHTML = stats.turningAge !== null && stats.turningAge > 0
+                ? `<span class="text-gray-300">&bull;</span><span class="font-semibold text-rosepastel-600">Turning ${stats.turningAge}</span>`
+                : '';
+
+            const celebrateBtnLabel = isToday ? 'Celebrate / Test Alarm' : 'Copy Wish';
+            const celebrateBtnAction = isToday ? `triggerBirthdayAlarm('${id}', true)` : `copyWishText('${id}')`;
+            const celebrateBtnIcon = isToday ? 'fa-solid fa-party-horn fa-wand-magic-sparkles' : 'fa-regular fa-copy';
+
+            return `
+                <div class="${cardClasses}">
+                    <div>
+                        <!-- Top Row: Name, Relation & Countdown -->
+                        <div class="flex items-start justify-between gap-2 mb-2.5">
+                            <div>
+                                <div class="flex flex-wrap items-center gap-2 mb-1">
+                                    <h3 class="text-base sm:text-lg font-bold text-gray-900">${escapeHTML(name)}</h3>
+                                    ${getRelationBadgeHTML(relation)}
+                                </div>
+                                <p class="text-xs text-gray-600 flex flex-wrap items-center gap-1.5">
+                                    <i class="fa-regular fa-calendar text-rosepastel-500"></i>
+                                    <span>${stats.formattedDate}</span>
+                                    ${turningAgeHTML}
+                                </p>
+                            </div>
+                            <div class="shrink-0">
+                                ${countdownBadge}
+                            </div>
+                        </div>
+
+                        <!-- Alarm Time Indicator -->
+                        <div class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-gray-500 bg-white/85 px-2.5 py-1 rounded-lg border border-rosepastel-100 mb-3">
+                            <i class="fa-regular fa-bell text-amber-500"></i>
+                            <span>Alarm: ${formatTime12Hour(time)}</span>
+                        </div>
+
+                        <!-- Wish Quote Box -->
+                        <div class="bg-white/90 rounded-2xl p-3 border border-rosepastel-100 mb-4">
+                            <p class="text-xs sm:text-sm text-gray-700 line-clamp-3 leading-relaxed">"${safeWish}"</p>
+                        </div>
+                    </div>
+
+                    <!-- Card Actions Footer -->
+                    <div class="pt-3 border-t border-rosepastel-100/80 flex flex-wrap items-center justify-between gap-2">
+                        <!-- Primary Card Button (Celebrate on Today's cards, Copy Wish on Upcoming) -->
+                        <div class="flex items-center gap-1.5 flex-1 sm:flex-initial">
+                            <button onclick="${celebrateBtnAction}" class="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold ${isToday ? 'bg-rosepastel-500 text-white hover:bg-rosepastel-600 shadow-sm' : 'bg-rosepastel-50 text-rosepastel-600 hover:bg-rosepastel-100'} transition-colors">
+                                <i class="${celebrateBtnIcon}"></i>
+                                <span>${celebrateBtnLabel}</span>
+                            </button>
+                            ${isToday ? `
+                            <button onclick="copyWishText('${id}')" title="Copy Wish" class="px-2.5 py-2 rounded-xl text-xs font-bold bg-white hover:bg-rosepastel-50 text-rosepastel-600 border border-rosepastel-200 transition-colors">
+                                <i class="fa-regular fa-copy"></i>
+                            </button>` : ''}
+                        </div>
+
+                        <!-- Utility Action Icons: Test Alarm, Calendar .ics, Edit, Delete -->
+                        <div class="flex items-center gap-1">
+                            <button onclick="triggerBirthdayAlarm('${id}', true)" title="Test Alarm &amp; Sound" class="w-8 h-8 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-600 flex items-center justify-center text-xs transition-colors">
+                                <i class="fa-solid fa-bell"></i>
+                            </button>
+                            <button onclick="downloadICS('${id}')" title="Add to Calendar (.ics)" class="w-8 h-8 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-600 flex items-center justify-center text-xs transition-colors">
+                                <i class="fa-solid fa-calendar-plus"></i>
+                            </button>
+                            <button onclick="openFormModal('${id}')" title="Edit" class="w-8 h-8 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-600 flex items-center justify-center text-xs transition-colors">
+                                <i class="fa-solid fa-pen"></i>
+                            </button>
+                            <button onclick="openDeleteModal('${id}')" title="Delete" class="w-8 h-8 rounded-xl bg-red-50 hover:bg-red-100 text-red-500 flex items-center justify-center text-xs transition-colors">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // --- Modal Form Controls ---
+        function openFormModal(editId = null) {
+            const modal = document.getElementById('form-modal');
+            const title = document.getElementById('modal-title');
+            const form = document.getElementById('birthday-form');
+            form.reset();
+
+            if (editId) {
+                const item = birthdays.find(b => b.id === editId);
+                if (!item) return;
+                title.innerHTML = `<i class="fa-solid fa-pen-to-square text-rosepastel-500"></i> <span>Edit Birthday</span>`;
+                document.getElementById('entry-id').value = item.id;
+                document.getElementById('entry-name').value = item.name;
+                document.getElementById('entry-relation').value = item.relation;
+                document.getElementById('entry-date').value = item.date;
+                document.getElementById('entry-unknown-year').checked = Boolean(item.unknownYear);
+                document.getElementById('entry-time').value = item.time || '09:00';
+                document.getElementById('entry-wish').value = item.wish || '';
+            } else {
+                title.innerHTML = `<i class="fa-solid fa-cake-candles text-rosepastel-500"></i> <span>Add Birthday</span>`;
+                document.getElementById('entry-id').value = '';
+                document.getElementById('entry-unknown-year').checked = false;
+                document.getElementById('entry-time').value = '09:00';
+            }
+
+            modal.classList.remove('hidden');
+        }
+
+        function closeFormModal() {
+            document.getElementById('form-modal').classList.add('hidden');
+        }
+
+        function insertWishTemplate(text) {
+            const textarea = document.getElementById('entry-wish');
+            textarea.value = text;
+            textarea.focus();
+        }
+
+        function handleSaveBirthday(e) {
+            e.preventDefault();
+            const id = document.getElementById('entry-id').value;
+            const name = document.getElementById('entry-name').value.trim();
+            const relation = document.getElementById('entry-relation').value;
+            const date = document.getElementById('entry-date').value;
+            const unknownYear = document.getElementById('entry-unknown-year').checked;
+            const time = document.getElementById('entry-time').value || '09:00';
+            const wish = document.getElementById('entry-wish').value.trim() || 'Wishing you the happiest of birthdays filled with love and joy! 🎂✨';
+
+            if (!name || !date) {
+                showToast('Please enter both a name and birth date.', 'error');
+                return;
+            }
+
+            if (id) {
+                const idx = birthdays.findIndex(b => b.id === id);
+                if (idx !== -1) {
+                    birthdays[idx] = { id, name, relation, date, unknownYear, time, wish };
+                    showToast('Birthday reminder updated!');
+                }
+            } else {
+                const newEntry = {
+                    id: 'bday-' + Date.now(),
+                    name,
+                    relation,
+                    date,
+                    unknownYear,
+                    time,
+                    wish
+                };
+                birthdays.push(newEntry);
+                showToast(`Saved ${name}'s birthday! 🎉`);
+            }
+
+            saveBirthdays();
+            closeFormModal();
+            renderBirthdays();
+        }
+
+        // --- Delete Controls ---
+        function openDeleteModal(id) {
+            const item = birthdays.find(b => b.id === id);
+            if (!item) return;
+            deleteTargetId = id;
+            document.getElementById('delete-confirm-text').textContent = `Are you sure you want to delete "${item.name}" from your reminders?`;
+            document.getElementById('delete-modal').classList.remove('hidden');
+        }
+
+        function closeDeleteModal() {
+            deleteTargetId = null;
+            document.getElementById('delete-modal').classList.add('hidden');
+        }
+
+        document.getElementById('confirm-delete-btn').addEventListener('click', () => {
+            if (deleteTargetId) {
+                birthdays = birthdays.filter(b => b.id !== deleteTargetId);
+                saveBirthdays();
+                renderBirthdays();
+                showToast('Birthday reminder deleted.');
+                closeDeleteModal();
+            }
+        });
+
+        // --- Clipboard Copy (Reliable fallback for iframe compatibility) ---
+        function copyToClipboardFallback(text) {
+            const textArea = document.createElement("textarea");
+            textArea.value = text;
+            textArea.style.position = "fixed";
+            textArea.style.left = "-9999px";
+            document.body.appendChild(textArea);
+            textArea.focus();
+            textArea.select();
+            try {
+                document.execCommand('copy');
+                showToast('Wish copied! 📋');
+            } catch (err) {
+                showToast('Could not copy text.', 'error');
+            }
+            document.body.removeChild(textArea);
+        }
+
+        function copyWishText(id) {
+            const item = birthdays.find(b => b.id === id);
+            if (!item) return;
+            const textToCopy = item.wish || 'Happy Birthday! 🎂';
+            copyToClipboardFallback(textToCopy);
+        }
+
+        function copyAlarmWish() {
+            if (activeAlarmWish) {
+                copyToClipboardFallback(activeAlarmWish);
+            }
+        }
+
+        // --- Browser Notification & Web Audio Unlock ---
+        function initAudioContext() {
+            if (!audioCtx) {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                if (AudioContextClass) {
+                    audioCtx = new AudioContextClass();
+                }
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        async function enableNotificationsAndSound() {
+            // Unlock Web Audio API on user gesture
+            initAudioContext();
+            playShortChime();
+
+            if (!("Notification" in window)) {
+                showToast('Browser notifications are unsupported here, but Web Audio melody alarms are active!', 'warning');
+                updateNotiButtonUI(true);
+                return;
+            }
+
+            try {
+                const permission = await Notification.requestPermission();
+                updateNotiButtonUI(true);
+                if (permission === 'granted') {
+                    showToast('Noti & Alarm Active! 🔔');
+                    new Notification('Birthday Reminder', {
+                        body: 'Desktop notifications and Happy Birthday alarm chimes are now active! 🎂'
+                    });
+                } else {
+                    showToast('Desktop notifications were blocked, but in-app melody alarms will still ring while open.', 'warning');
+                }
+            } catch (e) {
+                updateNotiButtonUI(true);
+                showToast('Alarm sound unlocked & ready!');
+            }
+        }
+
+        function updateNotiButtonUI(audioUnlocked = false) {
+            const btn = document.getElementById('btn-enable-noti');
+            const icon = document.getElementById('noti-icon');
+            const text = document.getElementById('noti-btn-text');
+
+            const notiGranted = ("Notification" in window) && Notification.permission === 'granted';
+            if (notiGranted || audioUnlocked) {
+                btn.className = 'flex-1 sm:flex-initial flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all shadow-sm bg-emerald-50 text-emerald-700 border border-emerald-200';
+                icon.className = 'fa-solid fa-bell text-emerald-600';
+                text.textContent = 'Noti & Alarm Active';
+            }
+        }
+
+        // --- Web Audio API Synthesized "Happy Birthday" Melody ---
+        function playShortChime() {
+            initAudioContext();
+            if (!audioCtx) return;
+            const now = audioCtx.currentTime;
+            const notes = [523.25, 659.25, 783.99]; // C5, E5, G5
+            notes.forEach((freq, idx) => {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(freq, now + idx * 0.12);
+                gain.gain.setValueAtTime(0.15, now + idx * 0.12);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.12 + 0.4);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now + idx * 0.12);
+                osc.stop(now + idx * 0.12 + 0.42);
+            });
+        }
+
+        function startHappyBirthdayMelody() {
+            initAudioContext();
+            if (!audioCtx) return;
+            isAlarmPlaying = true;
+
+            // Notes for "Happy Birthday to You" (Key of C major)
+            const melody = [
+                { f: 261.63, d: 0.3 }, { f: 261.63, d: 0.15 }, { f: 293.66, d: 0.45 }, { f: 261.63, d: 0.45 }, { f: 349.23, d: 0.45 }, { f: 329.63, d: 0.8 },
+                { f: 261.63, d: 0.3 }, { f: 261.63, d: 0.15 }, { f: 293.66, d: 0.45 }, { f: 261.63, d: 0.45 }, { f: 392.00, d: 0.45 }, { f: 349.23, d: 0.8 },
+                { f: 261.63, d: 0.3 }, { f: 261.63, d: 0.15 }, { f: 523.25, d: 0.45 }, { f: 440.00, d: 0.45 }, { f: 349.23, d: 0.45 }, { f: 329.63, d: 0.45 }, { f: 293.66, d: 0.8 },
+                { f: 466.16, d: 0.3 }, { f: 466.16, d: 0.15 }, { f: 440.00, d: 0.45 }, { f: 349.23, d: 0.45 }, { f: 392.00, d: 0.45 }, { f: 349.23, d: 0.9 }
+            ];
+
+            function playSequence() {
+                if (!isAlarmPlaying) return;
+                let offset = audioCtx.currentTime + 0.05;
+
+                melody.forEach(note => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'triangle'; // Warm music-box chime tone
+                    osc.frequency.setValueAtTime(note.f, offset);
+
+                    gain.gain.setValueAtTime(0.001, offset);
+                    gain.gain.linearRampToValueAtTime(0.22, offset + 0.03);
+                    gain.gain.exponentialRampToValueAtTime(0.001, offset + note.d);
+
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+
+                    osc.start(offset);
+                    osc.stop(offset + note.d + 0.02);
+
+                    offset += note.d + 0.06;
+                });
+
+                const totalDurationMs = (offset - audioCtx.currentTime + 0.6) * 1000;
+                alarmLoopTimeout = setTimeout(playSequence, totalDurationMs);
+            }
+
+            playSequence();
+        }
+
+        function stopAlarm() {
+            isAlarmPlaying = false;
+            if (alarmLoopTimeout) {
+                clearTimeout(alarmLoopTimeout);
+                alarmLoopTimeout = null;
+            }
+            document.getElementById('alarm-modal').classList.add('hidden');
+        }
+
+        // --- Real-time Clock & Alarm Checker ---
+        function startClockAndAlarmChecker() {
+            function tick() {
+                const now = new Date();
+                const hours = String(now.getHours()).padStart(2, '0');
+                const minutes = String(now.getMinutes()).padStart(2, '0');
+                const seconds = String(now.getSeconds()).padStart(2, '0');
+                const currentHHMM = `${hours}:${minutes}`;
+                const currentYear = now.getFullYear();
+
+                // Update Live Clocks
+                const desktopClock = document.querySelector('#live-clock-desktop span');
+                const mobileClock = document.getElementById('live-clock-mobile');
+                if (desktopClock) desktopClock.textContent = `${hours}:${minutes}:${seconds}`;
+                if (mobileClock) mobileClock.textContent = `${hours}:${minutes}`;
+
+                // Check each birthday for matching Month/Day and Alarm Time
+                birthdays.forEach(person => {
+                    const stats = getBirthdayStats(person.date, person.unknownYear);
+                    const alarmTime = person.time || '09:00';
+                    const alertKey = `${person.id}-${currentYear}`;
+
+                    if (stats.isToday && alarmTime === currentHHMM && triggeredAlarms[alertKey] !== currentHHMM) {
+                        triggeredAlarms[alertKey] = currentHHMM;
+                        saveTriggeredAlarms();
+                        triggerBirthdayAlarm(person.id, false);
+                    }
+                });
+            }
+
+            tick();
+            setInterval(tick, 2000); // Check every 2 seconds
+        }
+
+        function triggerBirthdayAlarm(id, isManualTest = false) {
+            const person = birthdays.find(b => b.id === id);
+            if (!person) return;
+
+            const stats = getBirthdayStats(person.date, person.unknownYear);
+            activeAlarmWish = person.wish || 'Wishing you a wonderful birthday! 🎂';
+
+            const ageSubtitle = stats.turningAge !== null && stats.turningAge > 0
+                ? `Turning ${stats.turningAge} • ${stats.formattedDate}`
+                : stats.formattedDate;
+
+            // Populate Alarm Modal
+            document.getElementById('alarm-badge').textContent = isManualTest
+                ? 'Celebration Preview / Test Alarm'
+                : '🎉 Birthday Alarm';
+            document.getElementById('alarm-person-name').textContent = person.name;
+            document.getElementById('alarm-person-meta').textContent = isManualTest
+                ? ageSubtitle
+                : `Celebrating Today! (${ageSubtitle}) 🎂`;
+            document.getElementById('alarm-wish-text').textContent = activeAlarmWish;
+
+            // Show Modal
+            document.getElementById('alarm-modal').classList.remove('hidden');
+
+            // Launch Confetti
+            if (typeof confetti === 'function') {
+                confetti({
+                    particleCount: 95,
+                    spread: 75,
+                    origin: { y: 0.6 },
+                    colors: ['#0284C7', '#38BDF8', '#FCD34D', '#6366F1']
+                });
+            }
+
+            // Start Melody
+            stopAlarm(); // Reset any previous loop
+            document.getElementById('alarm-modal').classList.remove('hidden');
+            startHappyBirthdayMelody();
+
+            // Send Browser Notification
+            if (("Notification" in window) && Notification.permission === 'granted') {
+                try {
+                    new Notification(`🎂 Happy Birthday, ${person.name}!`, {
+                        body: activeAlarmWish,
+                        tag: `bday-${person.id}`
+                    });
+                } catch (e) {
+                    console.warn('Notification error:', e);
+                }
+            }
+        }
+
+        // --- Calendar (.ics) Generator for Native Phone Alarms ---
+        function downloadICS(id) {
+            const person = birthdays.find(b => b.id === id);
+            if (!person) return;
+
+            const stats = getBirthdayStats(person.date, person.unknownYear);
+            const nextDate = stats.nextBdayDate;
+            const [hourStr, minStr] = (person.time || '09:00').split(':');
+
+            const yyyy = nextDate.getFullYear();
+            const mm = String(nextDate.getMonth() + 1).padStart(2, '0');
+            const dd = String(nextDate.getDate()).padStart(2, '0');
+            const dtStart = `${yyyy}${mm}${dd}T${hourStr}${minStr}00`;
+            const dtEnd = `${yyyy}${mm}${dd}T${hourStr}${minStr}30`;
+
+            const summary = `🎂 ${person.name}'s Birthday`;
+            const description = (person.wish || 'Wishing you a wonderful birthday!').replace(/\n/g, '\\n');
+
+            const icsContent = [
+                'BEGIN:VCALENDAR',
+                'VERSION:2.0',
+                'PRODID:-//Birthday Reminder & Wish Keeper//EN',
+                'BEGIN:VEVENT',
+                `UID:${person.id}@birthdayreminder.local`,
+                `DTSTAMP:${dtStart}`,
+                `DTSTART:${dtStart}`,
+                `DTEND:${dtEnd}`,
+                'RRULE:FREQ=YEARLY',
+                `SUMMARY:${summary}`,
+                `DESCRIPTION:${description}`,
+                'BEGIN:VALARM',
+                'TRIGGER:-PT0M',
+                'ACTION:DISPLAY',
+                `DESCRIPTION:${summary}`,
+                'END:VALARM',
+                'END:VEVENT',
+                'END:VCALENDAR'
+            ].join('\r\n');
+
+            const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${person.name.replace(/\s+/g, '_')}_Birthday.ics`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+
+            showToast('Calendar (.ics) file downloaded! Open it to add to your phone calendar.');
+        }
+
+        // --- JSON Backup Export / Import ---
+        function exportDataJSON() {
+            const dataStr = JSON.stringify(birthdays, null, 2);
+            const blob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Birthday_Backup_${new Date().toISOString().slice(0, 10)}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('Backup JSON exported!');
+        }
+
+        function importDataJSON(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const imported = JSON.parse(e.target.result);
+                    if (Array.isArray(imported)) {
+                        birthdays = imported;
+                        saveBirthdays();
+                        renderBirthdays();
+                        showToast('Birthdays imported successfully! 🎉');
+                    } else {
+                        showToast('Invalid backup file format.', 'error');
+                    }
+                } catch (err) {
+                    showToast('Failed to read backup file.', 'error');
+                }
+                event.target.value = '';
+            };
+            reader.readAsText(file);
+        }
+
+        // --- Custom Toast Notification (No alert()) ---
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+
+            const colors = {
+                success: 'bg-gray-900 text-white border-rosepastel-400',
+                warning: 'bg-amber-800 text-white border-amber-400',
+                error: 'bg-red-700 text-white border-red-400'
+            };
+
+            const icons = {
+                success: '<i class="fa-solid fa-circle-check text-rosepastel-400"></i>',
+                warning: '<i class="fa-solid fa-triangle-exclamation text-amber-300"></i>',
+                error: '<i class="fa-solid fa-circle-xmark text-red-300"></i>'
+            };
+
+            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-2xl shadow-xl border-l-4 text-xs sm:text-sm font-medium transform transition-all duration-300 translate-y-2 opacity-0 ${colors[type] || colors.success}`;
+            toast.innerHTML = `${icons[type] || icons.success}<span>${escapeHTML(message)}</span>`;
+
+            container.appendChild(toast);
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+
+        // --- XSS Protection Helper ---
+        function escapeHTML(str) {
+            if (!str) return '';
+            return str.replace(/[&<>"']/g, function(m) {
+                return ({
+                    '&': '&amp;',
+                    '<': '&lt;',
+                    '>': '&gt;',
+                    '"': '&quot;',
+                    "'": '&#39;'
+                })[m];
+            });
+        }
+    </script>
+</body>
+</html>
